@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IEI Macapá - Financeiro 2026</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+    <style>
+        :root { --primary: #075e54; --secondary: #128c7e; --bg: #e5ddd5; --accent: #25d366; --white: #ffffff; }
+        body { font-family: 'Segoe UI', Helvetica, sans-serif; background: var(--bg); margin: 0; display: flex; flex-direction: column; height: 100vh; }
+        header { background: var(--primary); color: white; padding: 15px; text-align: center; font-weight: bold; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .summary { background: var(--white); display: flex; justify-content: space-around; padding: 12px; border-bottom: 1px solid #ddd; text-align: center; }
+        .summary div { flex: 1; }
+        .summary b { display: block; font-size: 1.2em; color: var(--primary); }
+        .search-area { padding: 12px; background: #f0f0f0; }
+        #search { width: 100%; padding: 12px; border-radius: 25px; border: 1px solid #ccc; outline: none; font-size: 16px; box-sizing: border-box; }
+        .list { flex: 1; overflow-y: auto; padding: 10px; }
+        .card { background: var(--white); border-radius: 10px; padding: 15px; margin-bottom: 10px; box-shadow: 0 1px 2px rgba(0,0,0,0.1); border-left: 6px solid #ccc; transition: 0.2s; }
+        .card.paid { border-left-color: var(--accent); background: #f9fff9; }
+        .card-top { display: flex; justify-content: space-between; align-items: flex-start; }
+        .name { font-weight: bold; font-size: 1.1em; color: #333; margin-bottom: 5px; display: block; }
+        .details { font-size: 0.9em; color: #666; }
+        .details b { color: #000; }
+        .actions { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+        .obs-input { width: 100%; margin-top: 12px; border: none; border-bottom: 1px dashed #bbb; padding: 5px 0; font-size: 0.9em; outline: none; color: #444; background: transparent; }
+        .footer { padding: 15px; background: var(--white); display: flex; gap: 10px; border-top: 1px solid #ccc; }
+        .btn { flex: 1; padding: 14px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; color: white; font-size: 0.95em; }
+        .btn-save { background: var(--accent); }
+        .btn-pdf { background: #34b7f1; }
+        select { padding: 5px; border-radius: 5px; border: 1px solid #ccc; font-size: 0.85em; }
+        input[type="checkbox"] { transform: scale(1.5); cursor: pointer; }
+    </style>
+</head>
+<body>
+
+<header>IEI Macapá - Acampamento 2026</header>
+
+<div class="summary">
+    <div>Inscritos<b id="stat-pax">0</b></div>
+    <div>Meta Total<b id="stat-meta">R$ 0</b></div>
+    <div>Recebido<b id="stat-paid" style="color:#28a745">R$ 0</b></div>
+</div>
+
+<div class="search-area">
+    <input type="text" id="search" placeholder="🔍 Pesquisar nome..." onkeyup="render()">
+</div>
+
+<div class="list" id="list-body"></div>
+
+<div class="footer">
+    <button class="btn btn-pdf" onclick="exportPDF()">📄 GERAR PDF</button>
+    <button class="btn btn-save" onclick="save()">💾 SALVAR DADOS</button>
+</div>
+
+<script>
+// BASE DE DADOS COMPLETA (144 INSCRITOS)
+const initialData = [{"nome": "ABRA\u00c3O LUZ DOS SANTOS", "idade": 50, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "ADILCON DO S.FONSECA DIAS", "idade": 50, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "AIDAN MATEUS", "idade": 19, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "ALANA DE LIMA DIAS", "idade": 47, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "ALESSANDRO WALLACY SILVA DOS SANTOS", "idade": 33, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "ALEXANDER SILVA DE LE\u00c3O", "idade": 29, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "ALEXANDRE DO SOCORRO GOMES SIMAS", "idade": 52, "valor": 80.0, "pago": false, "forma": "", "obs": ""}, {"nome": "ALEXIA DOS SANTOS LE\u00c3O", "idade": 6, "valor": 90.0, "pago": false, "forma": "", "obs": ""}, {"nome": "ALINE DOS SANTOS TRINDADE", "idade": 15, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "ANA CLARA DE LIMA DIAS", "idade": 20, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "ANA KAROLLINY GOMES DOS REIS", "idade": 17, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "ANA MARIA ARA\u00daJO DA SILVA", "idade": 61, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "ANDRESSA GAMA", "idade": 26, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "ANDRESSA PANTOJA", "idade": 29, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "ANDR\u00c9 LUIZ CORR\u00caA VILELA", "idade": 31, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "ANNA CLARA SANTOS TRINDADE", "idade": 22, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "ARTHUR RODRIGU\u00caS ARRAIS BARR\u00caTOS", "idade": 9, "valor": 90.0, "pago": false, "forma": "", "obs": ""}, {"nome": "BEATRIZ TRINDADE", "idade": 27, "valor": 80.0, "pago": false, "forma": "", "obs": ""}, {"nome": "BENEDITA FIRMINO GOUVEIA", "idade": 61, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "BIANOR COSTA DE LE\u00c3O FILHO", "idade": 53, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "BRENDA S. LOPES DE LIMA", "idade": 31, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "BRUNO HENRIQUE DE SOUSA PICAN\u00c7O", "idade": 11, "valor": 30.0, "pago": false, "forma": "", "obs": ""}, {"nome": "CAMILA GOMES DOS REIS", "idade": 19, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "CATARINA CORREIA MOYSES", "idade": 11, "valor": 90.0, "pago": false, "forma": "", "obs": ""}, {"nome": "CELSON LUIZ DA COSTA CHAGAS", "idade": 57, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "CLEUDO PEREIRA DA TRINDADE", "idade": 50, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "CRISSIA GURJ\u00c3O DOS SANTOS", "idade": 29, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "CRISTINA BRAND\u00c3O", "idade": 53, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "C\u00c9ZAR ALEXANDRE MIRANDA CANTU\u00c1RIA", "idade": 38, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "DANIEL COSTA TRINDADE", "idade": 18, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "DANIELA CASTRO RESENDE", "idade": 37, "valor": 80.0, "pago": false, "forma": "", "obs": ""}, {"nome": "DINALDO TRINDADE", "idade": 56, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "DIOGO VITOR SOARES TRINDADE", "idade": 32, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "EDILEUSA TRINDADE DE OLIVEIRA", "idade": 54, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "EDINOELSON PEREIRA TRINDADE", "idade": 52, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "EDIVALDO PEREIRA DA TRINDADE", "idade": 59, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "EDNA MARIA MARQUES PEREIRA SANTOS", "idade": 57, "valor": 40.0, "pago": false, "forma": "", "obs": ""}, {"nome": "EDUARDO CARVALHO CRUZ", "idade": 15, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "EGON", "idade": 64, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "ELAINE MOSQUEIRA", "idade": 40, "valor": 40.0, "pago": false, "forma": "", "obs": ""}, {"nome": "ELIANA PUREZA BARBOSA", "idade": 49, "valor": 80.0, "pago": false, "forma": "", "obs": ""}, {"nome": "ELIEZER TRINDADE", "idade": 56, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "ELINNY DA SILVA CORREIA MOYSES", "idade": 44, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "ELISA HARUMI SHIBAYAMA", "idade": 18, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "ELIZABETE LUZ DOS SANTOS", "idade": 53, "valor": 40.0, "pago": false, "forma": "", "obs": ""}, {"nome": "ENZO COSTA", "idade": 24, "valor": 80.0, "pago": false, "forma": "", "obs": ""}, {"nome": "EPAMINONDAS GON\u00c7ALVES DIAS", "idade": 51, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "ESTER COSTA", "idade": 26, "valor": 80.0, "pago": false, "forma": "", "obs": ""}, {"nome": "ESTER PAULITSCH TRINDADE", "idade": 35, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "FABIO RODRIGUES DE ANDRADE", "idade": 39, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "FAB\u00cdOLA LIMA", "idade": 45, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "FRANCISCO ANT\u00d4NIO FLOR\u00caNCIO MONTEIRO", "idade": 56, "valor": 40.0, "pago": false, "forma": "", "obs": ""}, {"nome": "FRANCISCO JARDEL LIMA MOYSES", "idade": 43, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "FRANTIANA ARA\u00daJO DE OLIVEIRA", "idade": 45, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "F\u00c1TIMA TRINDADE", "idade": 53, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "GRAZIELY CRISTHINA LOPES DA COSTA", "idade": 19, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "GRA\u00c7A LUZ", "idade": 70, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "GUILHERME GOUVEIA G\u00d3ES", "idade": 12, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "GUSTAVO SHIBAYAMA TRINDADE", "idade": 22, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "HELO\u00cdSA TRINDADE", "idade": 22, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "ISABELA TRINDADE OLIVEIRA DE SOUZA", "idade": 25, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "ITALO PANTOJA DOS SANTOS", "idade": 13, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "IVANILDO DE OLIVEIRA SOARES", "idade": 39, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "JANE MACIEL", "idade": 58, "valor": 40.0, "pago": false, "forma": "", "obs": ""}, {"nome": "JOEL TRINDADE", "idade": 16, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "JOICIANE SANTOS DE SOUZA", "idade": 33, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "JOSEPH ASSEF MUBARAC LAVOR", "idade": 16, "valor": 80.0, "pago": false, "forma": "", "obs": ""}, {"nome": "JOS\u00c9 SEIXAS DE OLIVEIRA", "idade": 55, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "JOS\u00c9LIA MONTEIRO", "idade": 61, "valor": 40.0, "pago": false, "forma": "", "obs": ""}, {"nome": "JO\u00c3O PEDRO PALMEIRA ARA\u00daJO", "idade": 10, "valor": 90.0, "pago": false, "forma": "", "obs": ""}, {"nome": "JULIANA DE SOUSA PICAN\u00c7O", "idade": 12, "valor": 40.0, "pago": false, "forma": "", "obs": ""}, {"nome": "KATIA HARUMI DA SILVA SHIBAYAMA", "idade": 52, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "KEILA ANDR\u00c9IA DOS SANTOS TRINDADE", "idade": 43, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "KELIANE CARVALHO CRUZ", "idade": 35, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "LARA TRINDADE DOS12 SANTOS", "idade": 12, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "LAYLA CHRISTINE MUBARAC LAVOR", "idade": 12, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "LEVI LOPES ALMEIDA", "idade": 2, "valor": 0.0, "pago": true, "forma": "Isento", "obs": "Isento"}, {"nome": "LIANE CRISTINE MUBARAC MARRUAZ", "idade": 44, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "LIZ DAHHAS MUBARAC", "idade": 3, "valor": 0.0, "pago": true, "forma": "Isento", "obs": "Isento"}, {"nome": "LOIDE CRISTINA DA COSTA TRINDADE", "idade": 56, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "LOUISE SERR\u00c3O DE CASTRO", "idade": 5, "valor": 90.0, "pago": false, "forma": "", "obs": ""}, {"nome": "LUCAS KAU\u00c3", "idade": 17, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "LUIZ ANT\u00d4NIO AGUIAR CORDEIRO", "idade": 14, "valor": 40.0, "pago": false, "forma": "", "obs": ""}, {"nome": "L\u00cdVIA SERR\u00c3O DE CASTRO", "idade": 10, "valor": 90.0, "pago": false, "forma": "", "obs": ""}, {"nome": "MARCO ANTONIO COSTA LIMA", "idade": 60, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "MARCOS JOS\u00c9 DA SILVA BERMUDEZ", "idade": 14, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "MARIA ANAST\u00c1CIA DE OLIVEIRA SOARES", "idade": 78, "valor": 80.0, "pago": false, "forma": "", "obs": ""}, {"nome": "MARIA BERJANDIRA XISTO DA GAMA", "idade": 37, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "MARIA CEC\u00cdLIA DA SILVA RESENDE", "idade": 1, "valor": 0.0, "pago": true, "forma": "Isento", "obs": "Isento"}, {"nome": "MARIA CENIRA NASCIMENTO BRAND\u00c3O", "idade": 60, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "MARIA CONCEI\u00c7\u00c3O LAURINHO DOS SANTOS", "idade": 66, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "MARIA DA CONCEI\u00c7\u00c3O BORGES TAVARES CHAGAS", "idade": 60, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "MARIA DA CONCEI\u00c7\u00c3O PEREIRA DA TRINDADE", "idade": 80, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "MARIA DAS GRA\u00c7AS MIRANDA NERY", "idade": 68, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "MARIA ESTELA SOUZA BITENCOURT", "idade": 48, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "MARIA ISABEL SANTOS", "idade": 13, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "MARILENE JOSETE SILVA DE OLIVEIRA", "idade": 64, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "MARINETE SOUZA PANTOJA", "idade": 58, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "MARLEICE SERR\u00c3O DO NASCIMENTO", "idade": 33, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "MAX ROG\u00c9RIO DE SOIZA DO ROS\u00c1RIO", "idade": 46, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "MIRI\u00c3 TRINDADE DOS SANTOS", "idade": 42, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "MOIS\u00c9S SILVA DA COSTA", "idade": 55, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "M\u00c1RCIO GUILHERME GOMES LACERDA", "idade": 22, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "NATALIE VITORIANO", "idade": 29, "valor": 40.0, "pago": false, "forma": "", "obs": ""}, {"nome": "NATAN CARDOSO", "idade": 25, "valor": 40.0, "pago": false, "forma": "", "obs": ""}, {"nome": "NAT\u00c1LIA CASTRO ALMEIDA", "idade": 11, "valor": 90.0, "pago": false, "forma": "", "obs": ""}, {"nome": "NAYARA MONTEIRO", "idade": 35, "valor": 40.0, "pago": false, "forma": "", "obs": ""}, {"nome": "NAYRA MONTEIRO", "idade": 37, "valor": 40.0, "pago": false, "forma": "", "obs": ""}, {"nome": "NOAH CARVALHO SOARES", "idade": 1, "valor": 0.0, "pago": true, "forma": "Isento", "obs": "Isento"}, {"nome": "ORIBELA OLIVEIRA MIRANDA", "idade": 4, "valor": 0.0, "pago": true, "forma": "Isento", "obs": "Isento"}, {"nome": "OZIEL NASCIMENTO BRAND\u00c3O", "idade": 40, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "PAULO SEIXAS DE OLIVEIRA", "idade": 71, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "PAULO SEIXAS DE OLIVEIRA NETO", "idade": 20, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "PAULO S\u00c9RGIO PEREIRA DA TRINDADE", "idade": 60, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "PRISCILA DA SILVA ALVES RESENDE", "idade": 34, "valor": 80.0, "pago": false, "forma": "", "obs": ""}, {"nome": "RAFAEL TRINDADE", "idade": 26, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "RAILSON AMANAJAS ALMEIDA", "idade": 31, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "RAIMUNDA LAURINHO DOS SANTOS", "idade": 89, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "RAIMUNDO ALMEIDA SOARES", "idade": 78, "valor": 80.0, "pago": false, "forma": "", "obs": ""}, {"nome": "RAIMUNDO LAU DA TRINDADE", "idade": 82, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "RAIMUNDO VALENTE NEVES", "idade": 70, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "RAQUEL TITO LIMA", "idade": 14, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "ROBEN GABRIEL DOS SANTOS DE OLIVEIRA", "idade": 11, "valor": 90.0, "pago": false, "forma": "", "obs": ""}, {"nome": "RODRIGO DA SILVA E SILVA", "idade": 47, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "ROSIVETE SILVA LOPES", "idade": 52, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "RUY DANIEL RESENDE DE OLIVEIRA", "idade": 4, "valor": 0.0, "pago": true, "forma": "Isento", "obs": "Isento"}, {"nome": "SAFIRA CRUZ DE OLIVEIRA", "idade": 38, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "SHEILA SOUZA BITENCOURT ANDRADE", "idade": 42, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "S\u00d4NIA MARIA DA SILVA LOPES", "idade": 45, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "TE\u00d3FILO JORGE BUIZA BERMUDEZ", "idade": 64, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "THAIS DOS SANTOS PEREIRA", "idade": 21, "valor": 40.0, "pago": false, "forma": "", "obs": ""}, {"nome": "T\u00c1BITA TRINDADE", "idade": 56, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "URIANE DE JESUS TITO DA ROCHA", "idade": 43, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "VALDECI AMORIM DE ALMEIDA", "idade": 52, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "VALENTIM RAVI LOPES ALMEIDA", "idade": 4, "valor": 0.0, "pago": true, "forma": "Isento", "obs": "Isento"}, {"nome": "VALENTINA MOSQUEIRA", "idade": 5, "valor": 30.0, "pago": false, "forma": "", "obs": ""}, {"nome": "VANETE", "idade": 61, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "VICT\u00d3RIA LAMARU LOPES SILVA", "idade": 12, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "VIN\u00cdCIUS SIDNEY OLIVEIRA DE SOUZA", "idade": 26, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "VIN\u00cdCIUS SOARES", "idade": 28, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "VITOR EMANUEL PANTOJA DOS SANTOS", "idade": 12, "valor": 120.0, "pago": false, "forma": "", "obs": ""}, {"nome": "WELLITON BRAGA SANTOS", "idade": 50, "valor": 40.0, "pago": false, "forma": "", "obs": ""}, {"nome": "YASMIM GAMA DOS SANTOS", "idade": 8, "valor": 90.0, "pago": false, "forma": "", "obs": ""}, {"nome": "\u00c1LVARO ROG\u00c9RIO ARRAIS BARR\u00caTOS FILHO", "idade": 44, "valor": 120.0, "pago": false, "forma": "", "obs": ""}];
+
+let data = JSON.parse(localStorage.getItem('f_iei_2026')) || initialData;
+
+function render() {
+    const list = document.getElementById('list-body');
+    const search = document.getElementById('search').value.toUpperCase();
+    list.innerHTML = '';
+    
+    let meta = 0; let rec = 0;
+
+    data.forEach((p, i) => {
+        meta += p.valor;
+        if(p.pago) rec += p.valor;
+
+        if (p.nome.includes(search)) {
+            const card = document.createElement('div');
+            card.className = `card ${p.pago ? 'paid' : ''}`;
+            card.innerHTML = `
+                <div class="card-top">
+                    <div class="info">
+                        <span class="name">${p.nome}</span>
+                        <span class="details">Idade: ${p.idade} | <b>R$ ${p.valor.toFixed(2)}</b></span>
+                    </div>
+                    <div class="actions">
+                        <input type="checkbox" ${p.pago ? 'checked' : ''} onchange="toggle(${i})">
+                        <select onchange="updM(${i}, this.value)" ${p.valor == 0 ? 'disabled' : ''}>
+                            <option value="">Forma</option>
+                            <option value="PIX" ${p.forma == 'PIX' ? 'selected' : ''}>PIX</option>
+                            <option value="DIN" ${p.forma == 'DIN' ? 'selected' : ''}>DIN</option>
+                            <option value="OUT" ${p.forma == 'OUT' ? 'selected' : ''}>OUT</option>
+                        </select>
+                    </div>
+                </div>
+                <input type="text" class="obs-input" placeholder="Anotações..." value="${p.obs || ''}" onchange="updO(${i}, this.value)">
+            `;
+            list.appendChild(card);
+        }
+    });
+
+    document.getElementById('stat-pax').innerText = data.length;
+    document.getElementById('stat-meta').innerText = `R$ ${meta.toFixed(0)}`;
+    document.getElementById('stat-paid').innerText = `R$ ${rec.toFixed(0)}`;
+}
+
+function toggle(i) { data[i].pago = !data[i].pago; render(); }
+function updM(i, v) { data[i].forma = v; }
+function updO(i, v) { data[i].obs = v; }
+function save() { localStorage.setItem('f_iei_2026', JSON.stringify(data)); alert('✅ Dados guardados com sucesso!'); }
+
+function exportPDF() {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+    doc.text("Controle Financeiro - IEI Macapa 2026", 14, 15);
+    const body = data.map(p => [p.nome, p.valor.toFixed(2), p.forma || "-", p.pago ? 'SIM' : 'NAO', p.obs || ""]);
+    doc.autoTable({ head: [['Nome', 'Valor', 'Forma', 'Pago', 'Obs']], body: body, startY: 20 });
+    doc.save("Financeiro_Acampamento_2026.pdf");
+}
+
+render();
+</script>
+</body>
+</html>
